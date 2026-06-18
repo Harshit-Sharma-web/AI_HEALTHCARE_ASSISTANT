@@ -1,0 +1,166 @@
+{
+  "name": "Healthcare Assistant Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "healthcare-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "healthcare-chat"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HEALTHCARE_API_URL || 'http://healthcare-api:8000' }}/workflow/emergency-scan",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ symptoms: $json.message }) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Emergency Scan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HEALTHCARE_API_URL || 'http://healthcare-api:8000' }}/workflow/history-digest",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ user_id: $('Webhook').item.json.user_id }) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "History Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HEALTHCARE_API_URL || 'http://healthcare-api:8000' }}/workflow/step/symptom-analyzer",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ symptoms: $('Webhook').item.json.message, emergency_hint: $('Emergency Scan').item.json.emergency_hint, user_id: $('Webhook').item.json.user_id, llm_provider: $('Webhook').item.json.llm_provider || 'groq' }) }}",
+        "options": { "timeout": 300000 }
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Symptom Analyzer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HEALTHCARE_API_URL || 'http://healthcare-api:8000' }}/workflow/step/medical-knowledge",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ symptoms: $('Webhook').item.json.message, symptom_analysis: $('Symptom Analyzer').item.json.output, llm_provider: $('Webhook').item.json.llm_provider || 'groq' }) }}",
+        "options": { "timeout": 300000 }
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Medical Knowledge",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1040, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HEALTHCARE_API_URL || 'http://healthcare-api:8000' }}/workflow/step/recommendation",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ symptoms: $('Webhook').item.json.message, symptom_analysis: $('Symptom Analyzer').item.json.output, medical_info: $('Medical Knowledge').item.json.output, llm_provider: $('Webhook').item.json.llm_provider || 'groq' }) }}",
+        "options": { "timeout": 300000 }
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Recommendation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1300, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HEALTHCARE_API_URL || 'http://healthcare-api:8000' }}/workflow/step/monitoring",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ user_id: $('Webhook').item.json.user_id, symptoms: $('Webhook').item.json.message, symptom_analysis: $('Symptom Analyzer').item.json.output, medical_info: $('Medical Knowledge').item.json.output, recommendations: $('Recommendation').item.json.output, history_digest: $('History Digest').item.json.history_digest, emergency_detected: $('Emergency Scan').item.json.emergency_detected, llm_provider: $('Webhook').item.json.llm_provider || 'groq' }) }}",
+        "options": { "timeout": 300000 }
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Monitoring",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const webhook = $('Webhook').first().json;\nconst emergency = $('Emergency Scan').first().json;\nconst monitoring = $('Monitoring').first().json;\n\nlet reply = monitoring.reply_markdown || monitoring.output || '';\nif (emergency.emergency_detected && emergency.emergency_message) {\n  reply = emergency.emergency_message + '\\n\\n---\\n\\n' + reply;\n}\n\nreturn [{\n  json: {\n    reply_markdown: reply,\n    emergency_detected: !!emergency.emergency_detected,\n    emergency_message: emergency.emergency_message || '',\n    session_id: webhook.session_id || null,\n    record_id: monitoring.record_id,\n    workflow: 'n8n'\n  }\n}];"
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Assemble Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1820, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0009-4000-8000-000000000009",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2080, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Emergency Scan", "type": "main", "index": 0 }]]
+    },
+    "Emergency Scan": {
+      "main": [[{ "node": "History Digest", "type": "main", "index": 0 }]]
+    },
+    "History Digest": {
+      "main": [[{ "node": "Symptom Analyzer", "type": "main", "index": 0 }]]
+    },
+    "Symptom Analyzer": {
+      "main": [[{ "node": "Medical Knowledge", "type": "main", "index": 0 }]]
+    },
+    "Medical Knowledge": {
+      "main": [[{ "node": "Recommendation", "type": "main", "index": 0 }]]
+    },
+    "Recommendation": {
+      "main": [[{ "node": "Monitoring", "type": "main", "index": 0 }]]
+    },
+    "Monitoring": {
+      "main": [[{ "node": "Assemble Response", "type": "main", "index": 0 }]]
+    },
+    "Assemble Response": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

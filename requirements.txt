@@ -1,0 +1,14 @@
+crewai>=0.86.0
+litellm>=1.59.0
+langchain>=0.3.14
+langchain-core>=0.3.14
+langchain-groq>=0.2.0
+python-dotenv>=1.0.1
+streamlit>=1.39.0
+requests>=2.32.0
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+passlib[bcrypt]>=1.7.4
+argon2-cffi>=23.1.0
+pydantic>=2.9.0
+pydantic-settings>=2.6.0

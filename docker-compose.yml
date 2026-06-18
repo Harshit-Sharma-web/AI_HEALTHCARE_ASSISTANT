@@ -1,0 +1,38 @@
+services:
+  healthcare-api:
+    build: .
+    container_name: healthcare-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - CHATBOT_API_HOST=0.0.0.0
+      - CHATBOT_API_PORT=8000
+      - WORKFLOW_ENGINE=n8n
+      - N8N_WEBHOOK_URL=http://n8n:5678/webhook/healthcare-chat
+    volumes:
+      - ./database:/app/database
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: healthcare-n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=UTC
+      - HEALTHCARE_API_URL=http://healthcare-api:8000
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n:/import
+    depends_on:
+      - healthcare-api
+    restart: unless-stopped
+
+volumes:
+  n8n_data:

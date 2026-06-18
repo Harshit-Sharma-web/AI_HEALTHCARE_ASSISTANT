@@ -1,0 +1,46 @@
+from typing import Any, Optional
+
+from langchain_community.chat_models import ChatOllama
+from crewai.llm import LLM
+
+
+class OllamaLangChainCrewAIWrapper(LLM):
+    """
+    Custom wrapper to connect LangChain's ChatOllama with CrewAI.
+    Uses local Ollama server at http://localhost:11434.
+    """
+
+    def __init__(
+        self,
+        model: str = "llama3.2:3b",
+        base_url: str = "http://localhost:11434",
+        temperature: float = 0.3,
+    ):
+        super().__init__(model=model)
+        self.model_name = model
+        self.base_url = base_url
+        self.temperature = temperature
+
+        self.chat_model = ChatOllama(
+            model=self.model_name,
+            base_url=self.base_url,
+            temperature=self.temperature,
+        )
+
+    def call(
+        self,
+        prompt: str,
+        stop: Optional[list[str]] = None,
+        **kwargs: Any,
+    ) -> str:
+        """
+        CrewAI calls this method internally to get the model output.
+        """
+        response = self.chat_model.invoke(prompt)
+        return response.content if hasattr(response, "content") else str(response)
+
+    def invoke(self, prompt: str, **kwargs: Any) -> str:
+        """
+        Convenience method for direct use.
+        """
+        return self.call(prompt, **kwargs)
